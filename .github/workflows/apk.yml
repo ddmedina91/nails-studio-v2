@@ -1,0 +1,96 @@
+name: Generar APK Android (Nails Studio v2)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Descargar codigo del repositorio
+        uses: actions/checkout@v4
+
+      - name: 2. Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 3. Configurar Java JDK 17 para Android
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 4. Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 5. Instalar Capacitor y dependencias
+        run: npm install
+
+      - name: 6. Crear proyecto nativo Android y aplicar Icono Oficial
+        run: |
+          npx cap add android
+          npx capacitor-assets generate --android --iconBackgroundColor '#FDFBF9' --splashBackgroundColor '#FDFBF9'
+          npx cap sync android
+
+      - name: 7. Habilitar permisos de Internet y Notificaciones en AndroidManifest
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "POST_NOTIFICATIONS" "$MANIFEST"; then
+            sed -i 's|<application|<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <application|' "$MANIFEST"
+          fi
+
+      - name: 8. Compilar y Firmar APK Instalable
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+          # Crear llave de firma oficial para que Android permita instalar el APK directamente
+          keytool -genkeypair -v \
+            -keystore nails-release.keystore \
+            -alias nailsalias \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass nails123456 \
+            -keypass nails123456 \
+            -dname "CN=Valeria Nails, OU=Studio, O=NailsStudio, L=Caracas, S=Miranda, C=VE"
+
+          UNSIGNED_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          ALIGNED_APK="app/build/outputs/apk/release/app-release-aligned.apk"
+          FINAL_APK="../Nails-Studio-v2.apk"
+
+          BUILD_TOOLS_DIR=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
+          "$BUILD_TOOLS_DIR/zipalign" -v -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks nails-release.keystore \
+            --ks-key-alias nailsalias \
+            --ks-pass pass:nails123456 \
+            --key-pass pass:nails123456 \
+            --out "$FINAL_APK" \
+            "$ALIGNED_APK"
+
+      - name: 9. Subir APK listo para descargar en Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nails-Studio-APK-Instalable
+          path: Nails-Studio-v2.apk
+          if-no-files-found: error
+
+      - name: 10. Publicar APK en la seccion Releases del repositorio
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0-latest
+          name: "Nails Studio v2.0 - APK Oficial Actualizado"
+          body: "Descarga el archivo **Nails-Studio-v2.apk** adjunto abajo para instalar la aplicación en Android."
+          files: Nails-Studio-v2.apk
+          prerelease: false

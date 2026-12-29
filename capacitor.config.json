@@ -1,0 +1,9 @@
+{
+  "appId": "com.nailsstudio.app",
+  "appName": "Nails Studio",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "nails-studio-manager",
+  "version": "2.0.0",
+  "description": "Nails Studio Manager v2.0 - App Nativa & Portal de Reservas Online",
+  "private": true,
+  "scripts": {
+    "build": "echo 'Static assets ready in www/'"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5"
+  }
+}
